@@ -4,7 +4,9 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  Matches,
   Max,
+  MinLength,
   Min,
   validateSync,
 } from 'class-validator';
@@ -39,6 +41,16 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   DIRECT_URL: string;
+
+  /** HS256 signing key: at least 32 bytes (openssl rand -base64 48) */
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET: string;
+
+  /** Access-token lifetime, e.g. "15m", "1d" */
+  @IsString()
+  @Matches(/^\d+(ms|s|m|h|d)$/)
+  JWT_ACCESS_TTL: string = '1d';
 }
 
 export function validateEnv(config: Record<string, unknown>) {

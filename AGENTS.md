@@ -36,3 +36,7 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 - Database: Prisma 7 + Supabase Postgres. Schema in `prisma/schema.prisma`, CLI config in `prisma.config.ts` (uses `DIRECT_URL`); the app connects with `DATABASE_URL` through `@prisma/adapter-pg` in `src/prisma/prisma.service.ts`. Generated client lives in `src/generated/prisma` (git-ignored).
 - Tables: `School` and `User` (roles: SCHOOL_ADMIN, TEACHER). Users belong to one school; always scope queries by `schoolId`.
 - Feature modules go in `src/modules/<name>/`.
+- Auth: `@nestjs/authentication` global guard (every route needs a token unless `@Public()`) with `JwtAuthProvider`; `@nestjs/authorization` global guard (every route needs `@Can(...)`, `@Can.Anyone()` or `@Public()`). `SchoolAdminPolicy.manage` = SCHOOL_ADMIN role.
+- Take `schoolId` from `@CurrentUser()`, never from the request body or params.
+- `PrismaService` omits `user.passwordHash` by default; ask for it with `omit: { passwordHash: false }` only where a password is checked.
+- Every new table's migration must `ENABLE ROW LEVEL SECURITY` (Supabase exposes `public` via its REST API).

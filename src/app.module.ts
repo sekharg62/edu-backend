@@ -1,9 +1,15 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { validateEnv } from './config/env.validation.js';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
+import { type EnvironmentVariables, validateEnv } from './config/env.validation.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { SchoolsModule } from './modules/schools/schools.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
 @Module({
@@ -13,11 +19,31 @@ import { PrismaModule } from './prisma/prisma.module.js';
       cache: true,
       validate: validateEnv,
     }),
-    // 100 requests per minute per IP by default
+    // 100 requests per minute per IP by default; sign-in/registration are stricter
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    // Global guard: every route needs a Bearer token unless marked @Public().
+    // Must be imported before AuthorizationModule.
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
+        accessToken: {
+          key: config.get('JWT_SECRET', { infer: true }),
+          ttl: config.get('JWT_ACCESS_TTL', { infer: true }),
+        },
+        refreshToken: false,
+      }),
+    }),
+    // Global guard: every route must declare @Can(...), @Can.Anyone() or @Public().
+    AuthorizationModule.forRoot(),
     PrismaModule,
     HealthModule,
+    AuthModule,
+    SchoolsModule,
+    UsersModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+  ],
 })
 export class AppModule {}
