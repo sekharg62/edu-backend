@@ -28,7 +28,7 @@ npm run start:dev
 ## Structure
 
 ```
-prisma/schema.prisma     data model (School, User, AcademicYear, ClassSection, Student)
+prisma/schema.prisma     data model (School, User)
 src/config/              env validation
 src/prisma/              global PrismaService
 src/modules/<feature>/   feature modules (health, …)

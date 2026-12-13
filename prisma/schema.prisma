@@ -12,141 +12,42 @@ datasource db {
   provider = "postgresql"
 }
 
-// ─────────────────────────────────────────────
-// Enums
-// ─────────────────────────────────────────────
-
-enum UserRole {
-  SUPER_ADMIN // platform owner (you)
-  SCHOOL_ADMIN // principal / school owner
-  ACCOUNTANT // handles fees
+enum Role {
+  SCHOOL_ADMIN
   TEACHER
 }
 
-enum Gender {
-  MALE
-  FEMALE
-  OTHER
-}
-
-enum StudentStatus {
-  ACTIVE
-  INACTIVE
-  PASSED_OUT
-  TRANSFERRED
-}
-
-// ─────────────────────────────────────────────
-// Tenancy: every school is a tenant
-// ─────────────────────────────────────────────
-
 model School {
   id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique // short login code, e.g. "DPS-KOL"
   name      String
-  slug      String   @unique
   email     String?
   phone     String?
   address   String?
-  city      String?
-  state     String?
-  logoUrl   String?  @map("logo_url")
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  users         User[]
-  academicYears AcademicYear[]
-  classes       ClassSection[]
-  students      Student[]
+  users User[]
 
   @@map("schools")
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  schoolId     String?   @map("school_id") @db.Uuid // null only for SUPER_ADMIN
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
   name         String
-  email        String    @unique
-  phone        String?
-  passwordHash String    @map("password_hash")
-  role         UserRole
-  isActive     Boolean   @default(true) @map("is_active")
-  lastLoginAt  DateTime? @map("last_login_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  mobile       String // 10-digit Indian mobile, without +91
+  email        String?
+  passwordHash String   @map("password_hash")
+  roles        Role[] // one or both: [TEACHER, SCHOOL_ADMIN]
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  school         School?        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classesAsTutor ClassSection[] @relation("ClassTeacher")
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
+  @@unique([schoolId, mobile])
   @@index([schoolId])
   @@map("users")
 }
-
-// ─────────────────────────────────────────────
-// Academics
-// ─────────────────────────────────────────────
-
-model AcademicYear {
-  id        String   @id @default(uuid()) @db.Uuid
-  schoolId  String   @map("school_id") @db.Uuid
-  name      String // e.g. "2026-27"
-  startDate DateTime @map("start_date") @db.Date
-  endDate   DateTime @map("end_date") @db.Date
-  isCurrent Boolean  @default(false) @map("is_current")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classes ClassSection[]
-
-  @@unique([schoolId, name])
-  @@map("academic_years")
-}
-
-model ClassSection {
-  id             String   @id @default(uuid()) @db.Uuid
-  schoolId       String   @map("school_id") @db.Uuid
-  academicYearId String   @map("academic_year_id") @db.Uuid
-  grade          String // e.g. "Nursery", "1", "10"
-  section        String // e.g. "A"
-  classTeacherId String?  @map("class_teacher_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at")
-
-  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
-  classTeacher User?        @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
-  students     Student[]
-
-  @@unique([academicYearId, grade, section])
-  @@index([schoolId])
-  @@map("class_sections")
-}
-
-model Student {
-  id             String        @id @default(uuid()) @db.Uuid
-  schoolId       String        @map("school_id") @db.Uuid
-  classSectionId String?       @map("class_section_id") @db.Uuid
-  admissionNo    String        @map("admission_no")
-  rollNo         Int?          @map("roll_no")
-  firstName      String        @map("first_name")
-  lastName       String?       @map("last_name")
-  gender         Gender?
-  dateOfBirth    DateTime?     @map("date_of_birth") @db.Date
-  guardianName   String?       @map("guardian_name")
-  guardianPhone  String?       @map("guardian_phone")
-  guardianEmail  String?       @map("guardian_email")
-  address        String?
-  status         StudentStatus @default(ACTIVE)
-  admittedAt     DateTime      @default(now()) @map("admitted_at") @db.Date
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
-
-  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classSection ClassSection? @relation(fields: [classSectionId], references: [id], onDelete: SetNull)
-
-  @@unique([schoolId, admissionNo])
-  @@index([schoolId, classSectionId])
-  @@map("students")
-}
-
-// Next modules to add: Attendance, FeeStructure, FeeInvoice, Payment,
-// StudyNote, Exam, ExamResult

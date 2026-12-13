@@ -33,7 +33,7 @@ async function bootstrap() {
   if (config.get('NODE_ENV', { infer: true }) !== 'production') {
     const doc = new DocumentBuilder()
       .setTitle('Edu Backend API')
-      .setDescription('School management API: students, fees, attendance, notes, results')
+      .setDescription('School management API')
       .setVersion('1.0')
       .addBearerAuth()
       .build();
