@@ -34,7 +34,10 @@ When a task says how to test, follow it. When it says nothing, cover the behavio
 ## This project
 
 - Database: Prisma 7 + Supabase Postgres. Schema in `prisma/schema.prisma`, CLI config in `prisma.config.ts` (uses `DIRECT_URL`); the app connects with `DATABASE_URL` through `@prisma/adapter-pg` in `src/prisma/prisma.service.ts`. Generated client lives in `src/generated/prisma` (git-ignored).
-- Tables: `School` and `User` (roles: SCHOOL_ADMIN, TEACHER). Users belong to one school; always scope queries by `schoolId`.
+- Tables: `School`, `User` (roles: SCHOOL_ADMIN, TEACHER; teachers are users, no separate table), `AcademicYear`, `Class` (class + section in one row), `Subject`, `ClassSubject` (teacher per subject per class), `Student` (current class + guardian on the row), `Attendance` (one row per student per day), `Material` (NOTE | HOMEWORK), `Exam`, `Mark`, `FeeInvoice`, `FeePayment`.
+- Every table has `schoolId`; always scope queries by it. Money is `Int` paise (`amountPaise`), never floats. Calendar dates are `@db.Date`.
+- Some rules live only in SQL (see the `v1_academics_attendance_exams_fees` migration): one current academic year per school, marks ≤ max, paid ≤ amount − discount, valid guardian mobile. Keep `FeeInvoice.paidPaise`/`status` in step with `FeePayment` inside one transaction.
+- `prisma migrate dev` stops to ask questions in a non-interactive shell; generate SQL with `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`, put it in a new `prisma/migrations/<timestamp>_<name>/migration.sql`, then `prisma migrate deploy`.
 - Feature modules go in `src/modules/<name>/`.
 - Auth: `@nestjs/authentication` global guard (every route needs a token unless `@Public()`) with `JwtAuthProvider`; `@nestjs/authorization` global guard (every route needs `@Can(...)`, `@Can.Anyone()` or `@Public()`). `SchoolAdminPolicy.manage` = SCHOOL_ADMIN role.
 - Take `schoolId` from `@CurrentUser()`, never from the request body or params.

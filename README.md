@@ -47,7 +47,7 @@ Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@n
 ## Structure
 
 ```
-prisma/schema.prisma     data model (School, User)
+prisma/schema.prisma     data model (school, users, classes, students, attendance, exams, fees)
 src/config/              env validation
 src/prisma/              global PrismaService
 src/modules/<feature>/   auth, schools, users, health
