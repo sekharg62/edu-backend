@@ -13,6 +13,7 @@ import { PeriodsModule } from './modules/periods/periods.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
 import { SubjectsModule } from './modules/subjects/subjects.module.js';
 import { TimetableModule } from './modules/timetable/timetable.module.js';
+import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SchoolsModule } from './modules/schools/schools.module.js';
@@ -56,6 +57,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     StudentsModule,
     PeriodsModule,
     TimetableModule,
+    AttendanceModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -59,6 +59,11 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/timetable/me`, `/timetable/teacher/:id` | signed in / SCHOOL_ADMIN | A teacher's week (current year) |
 | GET | `/timetable/school` | signed in | Every section's week (current year), for the whole-school view |
 | PUT | `/timetable/slots` | SCHOOL_ADMIN | Set a section's day + period to a subject; its teacher is used; 409 if that teacher is busy |
+| GET | `/attendance/register?classId=&date=` | admin or class teacher | A section's register on a day (students + marks + who took it) |
+| PUT | `/attendance/register` | admin or class teacher | Save the whole register (create or replace); teachers only today/yesterday |
+| GET | `/attendance/day?date=` | SCHOOL_ADMIN | Whole school on a day: per-section counts, absentees with guardian contact |
+| GET | `/attendance/classes/:id/month?month=` | admin or class teacher | Monthly register, one mark string per student |
+| GET | `/attendance/students/:id/month?month=` | signed in | A student's month + current-year totals |
 | DELETE | `/timetable/slots/:id` | SCHOOL_ADMIN | Clear a slot |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.

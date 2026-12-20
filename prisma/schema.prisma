@@ -99,22 +99,23 @@ model School {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  users            User[]
-  academicYears    AcademicYear[]
-  grades           Grade[]
-  guardians        Guardian[]
-  periods          Period[]
-  timetableEntries TimetableEntry[]
-  classes          Class[]
-  subjects         Subject[]
-  classSubjects    ClassSubject[]
-  students         Student[]
-  attendance       Attendance[]
-  materials        Material[]
-  exams            Exam[]
-  marks            Mark[]
-  feeInvoices      FeeInvoice[]
-  feePayments      FeePayment[]
+  users              User[]
+  academicYears      AcademicYear[]
+  grades             Grade[]
+  guardians          Guardian[]
+  periods            Period[]
+  timetableEntries   TimetableEntry[]
+  classes            Class[]
+  subjects           Subject[]
+  classSubjects      ClassSubject[]
+  students           Student[]
+  attendance         Attendance[]
+  attendanceSessions AttendanceSession[]
+  materials          Material[]
+  exams              Exam[]
+  marks              Mark[]
+  feeInvoices        FeeInvoice[]
+  feePayments        FeePayment[]
 
   @@map("schools")
 }
@@ -139,12 +140,13 @@ model User {
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
-  classesAsClassTeacher Class[]          @relation("ClassTeacher")
-  subjectsTaught        ClassSubject[]   @relation("SubjectTeacher")
-  timetableSlots        TimetableEntry[] @relation("TimetableTeacher")
-  attendanceMarked      Attendance[]     @relation("AttendanceMarkedBy")
-  materialsCreated      Material[]       @relation("MaterialCreatedBy")
-  paymentsCollected     FeePayment[]     @relation("PaymentCollectedBy")
+  classesAsClassTeacher Class[]             @relation("ClassTeacher")
+  subjectsTaught        ClassSubject[]      @relation("SubjectTeacher")
+  timetableSlots        TimetableEntry[]    @relation("TimetableTeacher")
+  attendanceMarked      AttendanceSession[] @relation("AttendanceMarkedBy")
+  attendanceUpdated     AttendanceSession[] @relation("AttendanceUpdatedBy")
+  materialsCreated      Material[]          @relation("MaterialCreatedBy")
+  paymentsCollected     FeePayment[]        @relation("PaymentCollectedBy")
 
   @@unique([schoolId, mobile])
   @@unique([schoolId, employeeCode])
@@ -214,11 +216,12 @@ model Class {
   grade        Grade        @relation(fields: [schoolId, gradeId], references: [schoolId, id], onDelete: Restrict)
   classTeacher User?        @relation("ClassTeacher", fields: [schoolId, classTeacherId], references: [schoolId, id], onDelete: Restrict)
 
-  subjects         ClassSubject[]
-  students         Student[]
-  attendance       Attendance[]
-  materials        Material[]
-  timetableEntries TimetableEntry[]
+  subjects           ClassSubject[]
+  students           Student[]
+  attendance         Attendance[]
+  attendanceSessions AttendanceSession[]
+  materials          Material[]
+  timetableEntries   TimetableEntry[]
 
   @@unique([academicYearId, gradeId, section])
   @@unique([schoolId, id])
@@ -380,24 +383,45 @@ model TimetableEntry {
 
 /// One row per student per day.
 model Attendance {
-  id         String           @id @default(uuid()) @db.Uuid
-  schoolId   String           @map("school_id") @db.Uuid
-  studentId  String           @map("student_id") @db.Uuid
-  classId    String           @map("class_id") @db.Uuid // class at the time of marking
-  date       DateTime         @db.Date
-  status     AttendanceStatus
-  markedById String?          @map("marked_by_id") @db.Uuid
-  createdAt  DateTime         @default(now()) @map("created_at")
-  updatedAt  DateTime         @updatedAt @map("updated_at")
+  id        String           @id @default(uuid()) @db.Uuid
+  schoolId  String           @map("school_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  classId   String           @map("class_id") @db.Uuid // section at the time of marking
+  date      DateTime         @db.Date
+  status    AttendanceStatus
+  remark    String?          @db.VarChar(100)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
 
-  school   School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student  Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  class    Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
-  markedBy User?   @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: SetNull)
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade)
+  class   Class   @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
 
   @@unique([studentId, date])
   @@index([schoolId, classId, date])
+  @@index([schoolId, date])
   @@map("attendance")
+}
+
+/// One per section per day: the register was taken (so "not marked" differs from "nobody present").
+model AttendanceSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  classId     String   @map("class_id") @db.Uuid
+  date        DateTime @db.Date
+  markedById  String?  @map("marked_by_id") @db.Uuid
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  class     Class  @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade)
+  markedBy  User?  @relation("AttendanceMarkedBy", fields: [markedById], references: [id], onDelete: SetNull)
+  updatedBy User?  @relation("AttendanceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([classId, date])
+  @@index([schoolId, date])
+  @@map("attendance_sessions")
 }
 
 /// Study notes and homework (same shape; homework has a due date).
