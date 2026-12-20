@@ -65,6 +65,19 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/attendance/classes/:id/month?month=` | admin or class teacher | Monthly register, one mark string per student |
 | GET | `/attendance/students/:id/month?month=` | signed in | A student's month + current-year totals |
 | DELETE | `/timetable/slots/:id` | SCHOOL_ADMIN | Clear a slot |
+| GET / POST | `/fees/heads` | SCHOOL_ADMIN | Fee heads (school's own list) |
+| PATCH / DELETE | `/fees/heads/:id` | SCHOOL_ADMIN | Edit or turn off / delete (409 if already charged) |
+| GET / PUT | `/fees/structure?academicYearId=` | SCHOOL_ADMIN | Class × fee head amounts (whole grid) |
+| GET | `/fees/students/search?q=` | SCHOOL_ADMIN | Find a student to collect from |
+| GET | `/fees/students/:id/account` · `/summary` | SCHOOL_ADMIN | Open dues + receipts · due/overdue/paid figures |
+| GET / PUT | `/fees/students/:id/settings` | SCHOOL_ADMIN | Optional heads and own amounts |
+| POST | `/fees/dues/generate` | SCHOOL_ADMIN | Create a month's dues (`preview: true` to count only); safe to repeat |
+| PATCH / DELETE | `/fees/dues/:id` | SCHOOL_ADMIN | Concession / waive / restore (with reason) · delete a mistaken due |
+| GET | `/fees/outstanding` | SCHOOL_ADMIN | Who owes what, with totals |
+| POST | `/fees/receipts` | SCHOOL_ADMIN | Collect a payment (idempotency key); numbered `2026-27/00001` |
+| GET | `/fees/receipts/:id` | SCHOOL_ADMIN | Receipt for printing |
+| POST | `/fees/receipts/:id/cancel` | SCHOOL_ADMIN | Cancel with a reason (never deleted) |
+| GET | `/fees/collections?from=&to=` | SCHOOL_ADMIN | Money received by mode and day |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.
 

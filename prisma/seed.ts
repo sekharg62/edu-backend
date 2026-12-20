@@ -142,7 +142,17 @@ async function main() {
   const started = Date.now();
   const old = await prisma.school.findUnique({ where: { code: SCHOOL_CODE }, select: { id: true } });
   if (old) {
-    await prisma.school.delete({ where: { id: old.id } }); // cascades to everything in the school
+    // Fee records point at students with RESTRICT (money history is never lost by accident), so clear them first
+    const where = { schoolId: old.id };
+    await prisma.$transaction([
+      prisma.feeReceiptLine.deleteMany({ where }),
+      prisma.feeReceipt.deleteMany({ where }),
+      prisma.feeDue.deleteMany({ where }),
+      prisma.studentFeeHead.deleteMany({ where }),
+      prisma.feeStructure.deleteMany({ where }),
+      prisma.feeHead.deleteMany({ where }),
+      prisma.school.delete({ where: { id: old.id } }), // cascades to everything else in the school
+    ]);
     console.log(`Removed the previous ${SCHOOL_CODE} data`);
   }
 
