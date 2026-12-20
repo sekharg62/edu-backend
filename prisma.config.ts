@@ -5,6 +5,8 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    // Demo data for development: `npm run db:seed` (or `npx prisma db seed`)
+    seed: 'tsx prisma/seed.ts',
   },
   datasource: {
     // Prisma CLI (migrate, db push, studio) uses the session-mode pooler.

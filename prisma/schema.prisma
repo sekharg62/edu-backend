@@ -46,6 +46,16 @@ enum StudentStatus {
   PASSED_OUT
 }
 
+enum Weekday {
+  MON
+  TUE
+  WED
+  THU
+  FRI
+  SAT
+  SUN
+}
+
 enum AttendanceStatus {
   PRESENT
   ABSENT
@@ -89,18 +99,22 @@ model School {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  users         User[]
-  academicYears AcademicYear[]
-  classes       Class[]
-  subjects      Subject[]
-  classSubjects ClassSubject[]
-  students      Student[]
-  attendance    Attendance[]
-  materials     Material[]
-  exams         Exam[]
-  marks         Mark[]
-  feeInvoices   FeeInvoice[]
-  feePayments   FeePayment[]
+  users            User[]
+  academicYears    AcademicYear[]
+  grades           Grade[]
+  guardians        Guardian[]
+  periods          Period[]
+  timetableEntries TimetableEntry[]
+  classes          Class[]
+  subjects         Subject[]
+  classSubjects    ClassSubject[]
+  students         Student[]
+  attendance       Attendance[]
+  materials        Material[]
+  exams            Exam[]
+  marks            Mark[]
+  feeInvoices      FeeInvoice[]
+  feePayments      FeePayment[]
 
   @@map("schools")
 }
@@ -125,14 +139,16 @@ model User {
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
 
-  classesAsClassTeacher Class[]        @relation("ClassTeacher")
-  subjectsTaught        ClassSubject[] @relation("SubjectTeacher")
-  attendanceMarked      Attendance[]   @relation("AttendanceMarkedBy")
-  materialsCreated      Material[]     @relation("MaterialCreatedBy")
-  paymentsCollected     FeePayment[]   @relation("PaymentCollectedBy")
+  classesAsClassTeacher Class[]          @relation("ClassTeacher")
+  subjectsTaught        ClassSubject[]   @relation("SubjectTeacher")
+  timetableSlots        TimetableEntry[] @relation("TimetableTeacher")
+  attendanceMarked      Attendance[]     @relation("AttendanceMarkedBy")
+  materialsCreated      Material[]       @relation("MaterialCreatedBy")
+  paymentsCollected     FeePayment[]     @relation("PaymentCollectedBy")
 
   @@unique([schoolId, mobile])
   @@unique([schoolId, employeeCode])
+  @@unique([schoolId, id])
   @@index([schoolId])
   @@map("users")
 }
@@ -152,41 +168,65 @@ model AcademicYear {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classes     Class[]
-  exams       Exam[]
-  feeInvoices FeeInvoice[]
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes          Class[]
+  exams            Exam[]
+  feeInvoices      FeeInvoice[]
+  timetableEntries TimetableEntry[]
 
   @@unique([schoolId, name])
+  @@unique([schoolId, id])
   @@map("academic_years")
 }
 
-/// One row per class + section, e.g. "10" + "A".
+/// The classes a school offers, set up once: "Nursery", "LKG", "1" … "12".
+model Grade {
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  name         String // "LKG", "5"
+  displayOrder Int      @map("display_order") // Nursery=1, LKG=2, UKG=3, 1=4 …
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes Class[]
+
+  @@unique([schoolId, name])
+  @@unique([schoolId, id])
+  @@index([schoolId, displayOrder])
+  @@map("grades")
+}
+
+/// One section of a grade in one academic year: Grade 5 + "A" in 2026-27.
 model Class {
   id             String   @id @default(uuid()) @db.Uuid
   schoolId       String   @map("school_id") @db.Uuid
   academicYearId String   @map("academic_year_id") @db.Uuid
-  name           String // "10", "LKG"
+  gradeId        String   @map("grade_id") @db.Uuid
   section        String   @default("A")
   classTeacherId String?  @map("class_teacher_id") @db.Uuid
-  displayOrder   Int      @default(0) @map("display_order") // LKG before 1, 1 before 10
+  room           String?
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
-  classTeacher User?        @relation("ClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Restrict)
+  grade        Grade        @relation(fields: [schoolId, gradeId], references: [schoolId, id], onDelete: Restrict)
+  classTeacher User?        @relation("ClassTeacher", fields: [schoolId, classTeacherId], references: [schoolId, id], onDelete: Restrict)
 
-  subjects   ClassSubject[]
-  students   Student[]
-  attendance Attendance[]
-  materials  Material[]
+  subjects         ClassSubject[]
+  students         Student[]
+  attendance       Attendance[]
+  materials        Material[]
+  timetableEntries TimetableEntry[]
 
-  @@unique([academicYearId, name, section])
+  @@unique([academicYearId, gradeId, section])
+  @@unique([schoolId, id])
   @@index([schoolId, academicYearId])
   @@map("classes")
 }
 
+/// The school's subject list.
 model Subject {
   id        String   @id @default(uuid()) @db.Uuid
   schoolId  String   @map("school_id") @db.Uuid
@@ -195,16 +235,18 @@ model Subject {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  school    School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  classes   ClassSubject[]
-  materials Material[]
-  marks     Mark[]
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classes          ClassSubject[]
+  materials        Material[]
+  marks            Mark[]
+  timetableEntries TimetableEntry[]
 
   @@unique([schoolId, name])
+  @@unique([schoolId, id])
   @@map("subjects")
 }
 
-/// Which subjects a class studies, and the teacher who takes each.
+/// A subject taught in a class, and the teacher who takes it.
 model ClassSubject {
   id        String   @id @default(uuid()) @db.Uuid
   schoolId  String   @map("school_id") @db.Uuid
@@ -214,9 +256,9 @@ model ClassSubject {
   createdAt DateTime @default(now()) @map("created_at")
 
   school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  teacher User?   @relation("SubjectTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  class   Class   @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade)
+  subject Subject @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  teacher User?   @relation("SubjectTeacher", fields: [schoolId, teacherId], references: [schoolId, id], onDelete: Restrict)
 
   @@unique([classId, subjectId])
   @@index([schoolId, teacherId])
@@ -227,36 +269,109 @@ model ClassSubject {
 // Students
 // ─────────────────────────────────────────────────────────────
 
-/// Current class and guardian contact live on the student (parents don't log in yet).
 model Student {
-  id               String           @id @default(uuid()) @db.Uuid
-  schoolId         String           @map("school_id") @db.Uuid
-  admissionNo      String           @map("admission_no")
-  name             String
-  gender           Gender
-  dob              DateTime?        @db.Date
-  photoUrl         String?          @map("photo_url")
-  classId          String           @map("class_id") @db.Uuid
-  rollNo           Int?             @map("roll_no")
-  guardianName     String           @map("guardian_name")
-  guardianRelation GuardianRelation @default(FATHER) @map("guardian_relation")
-  guardianMobile   String           @map("guardian_mobile") // 10 digits, without +91
-  address          String?
-  status           StudentStatus    @default(ACTIVE)
-  admissionDate    DateTime         @default(now()) @map("admission_date") @db.Date
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  id             String        @id @default(uuid()) @db.Uuid
+  schoolId       String        @map("school_id") @db.Uuid
+  admissionNo    String        @map("admission_no")
+  name           String
+  gender         Gender
+  dob            DateTime?     @db.Date
+  bloodGroup     String?       @map("blood_group") // "B+"
+  photoUrl       String?       @map("photo_url")
+  classId        String        @map("class_id") @db.Uuid
+  rollNo         Int?          @map("roll_no")
+  address        String?
+  previousSchool String?       @map("previous_school")
+  status         StudentStatus @default(ACTIVE)
+  admissionDate  DateTime      @default(now()) @map("admission_date") @db.Date
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
 
   school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  class       Class        @relation(fields: [classId], references: [id], onDelete: Restrict)
+  class       Class        @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  guardians   Guardian[]
   attendance  Attendance[]
   marks       Mark[]
   feeInvoices FeeInvoice[]
 
   @@unique([schoolId, admissionNo])
+  @@unique([classId, rollNo])
+  @@unique([schoolId, id])
   @@index([schoolId, classId, status])
-  @@index([schoolId, guardianMobile])
   @@map("students")
+}
+
+/// Father, mother or other guardian of a student. isPrimary = gets fee reminders and messages.
+model Guardian {
+  id         String           @id @default(uuid()) @db.Uuid
+  schoolId   String           @map("school_id") @db.Uuid
+  studentId  String           @map("student_id") @db.Uuid
+  relation   GuardianRelation
+  name       String
+  mobile     String // 10 digits, without +91
+  email      String?
+  occupation String?
+  isPrimary  Boolean          @default(false) @map("is_primary")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([schoolId, mobile])
+  @@map("guardians")
+}
+
+// ─────────────────────────────────────────────────────────────
+// Class schedule
+// ─────────────────────────────────────────────────────────────
+
+/// The school's bell timings.
+model Period {
+  id           String   @id @default(uuid()) @db.Uuid
+  schoolId     String   @map("school_id") @db.Uuid
+  name         String // "Period 1", "Lunch"
+  startTime    DateTime @map("start_time") @db.Time(0)
+  endTime      DateTime @map("end_time") @db.Time(0)
+  displayOrder Int      @map("display_order")
+  isBreak      Boolean  @default(false) @map("is_break")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  school           School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  timetableEntries TimetableEntry[]
+
+  @@unique([schoolId, name])
+  @@unique([schoolId, id])
+  @@index([schoolId, displayOrder])
+  @@map("periods")
+}
+
+/// What a class has in one period on one day.
+model TimetableEntry {
+  id             String   @id @default(uuid()) @db.Uuid
+  schoolId       String   @map("school_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  classId        String   @map("class_id") @db.Uuid
+  day            Weekday
+  periodId       String   @map("period_id") @db.Uuid
+  subjectId      String   @map("subject_id") @db.Uuid
+  teacherId      String?  @map("teacher_id") @db.Uuid
+  room           String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Cascade)
+  class        Class        @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Cascade)
+  period       Period       @relation(fields: [schoolId, periodId], references: [schoolId, id], onDelete: Cascade)
+  subject      Subject      @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  teacher      User?        @relation("TimetableTeacher", fields: [schoolId, teacherId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([classId, day, periodId])
+  @@index([schoolId, teacherId, day])
+  @@map("timetable_entries")
 }
 
 // ─────────────────────────────────────────────────────────────

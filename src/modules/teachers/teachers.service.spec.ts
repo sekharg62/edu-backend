@@ -25,8 +25,14 @@ function setup(target: unknown, counts: number[] = [1]) {
     delete: vi.fn().mockResolvedValue(target),
   };
   for (const c of counts) user.count.mockResolvedValueOnce(c);
-  const prisma = { user } as unknown as PrismaService;
-  return { service: new TeachersService(prisma, new PasswordHasher({ logN: 10 })), user };
+  const unassign = () => ({ updateMany: vi.fn().mockResolvedValue({ count: 0 }) });
+  const links = { class: unassign(), classSubject: unassign(), timetableEntry: unassign() };
+  const prisma = {
+    user,
+    ...links,
+    $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
+  } as unknown as PrismaService;
+  return { service: new TeachersService(prisma, new PasswordHasher({ logN: 10 })), user, links };
 }
 
 describe('TeachersService', () => {
@@ -86,9 +92,13 @@ describe('TeachersService', () => {
   });
 
   it('deletes a teacher of the same school', async () => {
-    const { service, user } = setup(teacher);
+    const { service, user, links } = setup(teacher);
     await service.remove(admin, teacher.id);
     expect(user.delete).toHaveBeenCalledWith({ where: { id: teacher.id } });
+    // Their class, subject and timetable assignments are cleared in the same transaction.
+    expect(links.class.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { classTeacherId: null } }));
+    expect(links.classSubject.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { teacherId: null } }));
+    expect(links.timetableEntry.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { teacherId: null } }));
   });
 
   it('blocks removing your own admin access', async () => {

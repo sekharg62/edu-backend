@@ -35,6 +35,31 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/teachers/:id` | SCHOOL_ADMIN | One teacher in your school |
 | PATCH | `/teachers/:id` | SCHOOL_ADMIN | Update details, mobile, password, admin access |
 | DELETE | `/teachers/:id` | SCHOOL_ADMIN | Delete a teacher (not yourself, not the last admin); 204 |
+| GET | `/academic-years`, `/academic-years/current` | signed in | Years (newest first); the current one (404 if none) |
+| POST, PATCH, DELETE | `/academic-years[/:id]` | SCHOOL_ADMIN | Add / edit / delete a year; `isCurrent: true` makes it current (the first year always is) |
+| GET | `/grades` | signed in | Classes the school offers (Nursery … 12), in order |
+| POST, PATCH, DELETE | `/grades[/:id]` | SCHOOL_ADMIN | Add / rename / delete a class (delete only without sections) |
+| PUT | `/grades/order` | SCHOOL_ADMIN | Reorder: send every grade id in the new order |
+| GET | `/subjects` | signed in | Subjects |
+| POST, PATCH, DELETE | `/subjects[/:id]` | SCHOOL_ADMIN | Add / edit / delete a subject (delete only when unused) |
+| GET | `/classes?academicYearId=&gradeId=&mine=` | signed in | Sections of a year (default current); `mine=true` = where I teach |
+| GET | `/classes/:id` | signed in | A section with its subjects and their teachers |
+| POST, PATCH, DELETE | `/classes[/:id]` | SCHOOL_ADMIN | Add a section (grade + letter, class teacher, room), edit, delete (only without students) |
+| POST | `/classes/:id/subjects` | SCHOOL_ADMIN | Add a subject to the section, optionally with its teacher |
+| PATCH, DELETE | `/classes/:id/subjects/:entryId` | SCHOOL_ADMIN | Change / clear the subject's teacher (timetable follows); remove the subject and its slots |
+| POST | `/classes/:id/subjects/copy` | SCHOOL_ADMIN | Copy subjects (and optionally teachers) from another section |
+| GET | `/students?classId=&gradeId=&status=&search=` | signed in | Paged students with guardians; search covers name, admission no, guardian mobile |
+| GET | `/students/:id` | signed in | One student with guardians |
+| POST | `/students` | SCHOOL_ADMIN | Register a student with 1–4 guardians (exactly one primary) |
+| PATCH | `/students/:id` | SCHOOL_ADMIN | Update; sending `guardians` replaces the list |
+| DELETE | `/students/:id` | SCHOOL_ADMIN | Delete (blocked if fee records exist: set status LEFT instead) |
+| GET | `/periods` | signed in | Bell timings in time order |
+| POST, PATCH, DELETE | `/periods[/:id]` | SCHOOL_ADMIN | Add / edit / delete a period or break (no overlaps) |
+| GET | `/timetable?classId=` | signed in | A section's week |
+| GET | `/timetable/me`, `/timetable/teacher/:id` | signed in / SCHOOL_ADMIN | A teacher's week (current year) |
+| GET | `/timetable/school` | signed in | Every section's week (current year), for the whole-school view |
+| PUT | `/timetable/slots` | SCHOOL_ADMIN | Set a section's day + period to a subject; its teacher is used; 409 if that teacher is busy |
+| DELETE | `/timetable/slots/:id` | SCHOOL_ADMIN | Clear a slot |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.
 
@@ -46,6 +71,7 @@ Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@n
 | `npm run db:deploy` | Apply pending migrations (prod/CI) |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:studio` | Open Prisma Studio |
+| `npm run db:seed` | Rebuild the demo school `DEMO-GVPS` (staff, classes, timetable, students) |
 
 `DATABASE_URL` (transaction pooler, port 6543) is used by the app; `DIRECT_URL` (session pooler, port 5432) is used by the Prisma CLI for migrations.
 

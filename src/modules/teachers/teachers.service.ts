@@ -126,8 +126,8 @@ export class TeachersService {
   }
 
   /**
-   * Deletes the teacher's account. Their attendance marks, notes and fee receipts stay;
-   * only the link to this teacher is cleared (ON DELETE SET NULL).
+   * Deletes the teacher's account. They are removed as class teacher, subject teacher and from
+   * the timetable; attendance marks, notes and fee receipts they recorded stay (link set to null).
    */
   async remove(actor: AuthUser, id: string): Promise<void> {
     const target = await this.findOne(actor.schoolId, id);
@@ -137,7 +137,14 @@ export class TeachersService {
     if (target.roles.includes(Role.SCHOOL_ADMIN)) {
       await this.assertAnotherAdmin(actor.schoolId, target.id);
     }
-    await this.prisma.user.delete({ where: { id: target.id } });
+    const schoolId = actor.schoolId;
+    // Assignments point at the teacher with a school-scoped key, so clear them first, in one transaction.
+    await this.prisma.$transaction([
+      this.prisma.class.updateMany({ where: { schoolId, classTeacherId: target.id }, data: { classTeacherId: null } }),
+      this.prisma.classSubject.updateMany({ where: { schoolId, teacherId: target.id }, data: { teacherId: null } }),
+      this.prisma.timetableEntry.updateMany({ where: { schoolId, teacherId: target.id }, data: { teacherId: null } }),
+      this.prisma.user.delete({ where: { id: target.id } }),
+    ]);
   }
 
   private async assertAnotherAdmin(schoolId: string, exceptId: string) {

@@ -6,6 +6,13 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter.js';
 import { type EnvironmentVariables, validateEnv } from './config/env.validation.js';
+import { AcademicYearsModule } from './modules/academic-years/academic-years.module.js';
+import { ClassesModule } from './modules/classes/classes.module.js';
+import { GradesModule } from './modules/grades/grades.module.js';
+import { PeriodsModule } from './modules/periods/periods.module.js';
+import { StudentsModule } from './modules/students/students.module.js';
+import { SubjectsModule } from './modules/subjects/subjects.module.js';
+import { TimetableModule } from './modules/timetable/timetable.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SchoolsModule } from './modules/schools/schools.module.js';
@@ -42,6 +49,13 @@ import { PrismaModule } from './prisma/prisma.module.js';
     SchoolsModule,
     UsersModule,
     TeachersModule,
+    AcademicYearsModule,
+    GradesModule,
+    SubjectsModule,
+    ClassesModule,
+    StudentsModule,
+    PeriodsModule,
+    TimetableModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
