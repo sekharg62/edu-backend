@@ -82,6 +82,17 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/fees/receipts/:id` | admin or FINANCE | Receipt for printing |
 | POST | `/fees/receipts/:id/cancel` | admin or FINANCE | Cancel with a reason (never deleted) |
 | GET | `/fees/collections?from=&to=` | admin or FINANCE | Money received by mode and day |
+| GET / POST | `/exams` | staff · admin (class tests: their teacher) | List exams · create a school exam (draft) or class test |
+| GET / PATCH / DELETE | `/exams/:id` | staff · admin or class-test creator | Exam with papers and sections |
+| PUT | `/exams/:id/papers` | admin | Max marks per class and subject |
+| POST | `/exams/:id/open` · `/publish` · `/unpublish` | admin | Status changes (publish needs every sheet approved) |
+| GET | `/exams/:id/progress` · `/sections/:classId` | staff | Sheet statuses · section results with ranks |
+| GET | `/exams/:id/export?format=xlsx\|csv` | admin, class teacher (own section) | Results for the print shop |
+| GET / PUT | `/mark-sheets/mine` · `/:id` · `/:id/marks` | teacher | Marks entry |
+| POST | `/mark-sheets/:id/submit` · `/approve` · `/send-back` | teacher · class teacher | Approval flow |
+| GET / POST | `/mark-sheets/:id/template` · `/upload` | teacher | Excel/CSV template and upload preview |
+| GET / PUT | `/grade-bands` | staff · admin | Grade scale |
+| GET | `/results/students/:id` | staff | A student's published results |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.
 
@@ -93,7 +104,7 @@ Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@n
 | `npm run db:deploy` | Apply pending migrations (prod/CI) |
 | `npm run db:generate` | Regenerate the Prisma client |
 | `npm run db:studio` | Open Prisma Studio |
-| `npm run db:seed` | Rebuild the demo school `DEMO-GVPS` (staff, classes, timetable, students) |
+| `npm run db:seed` | Rebuild the demo school `DEMO-GVPS` (staff, classes, timetable, students, calendar, exams) |
 
 `DATABASE_URL` (transaction pooler, port 6543) is used by the app; `DIRECT_URL` (session pooler, port 5432) is used by the Prisma CLI for migrations.
 

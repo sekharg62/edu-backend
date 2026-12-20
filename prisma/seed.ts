@@ -4,7 +4,8 @@
  *   npm run db:seed
  *
  * Creates "Green Valley Public School" (code DEMO-GVPS) with staff, classes, subjects,
- * bell timings, a clash-free timetable, ~400 students with guardians and a sample holiday calendar.
+ * bell timings, a clash-free timetable, ~400 students with guardians, a sample holiday calendar
+ * and two exams (one published with results, one part-way through marks entry).
  * Safe to re-run: it deletes and rebuilds only the demo school. Other schools are never touched.
  *
  * This is a seed, not a migration, on purpose: migrations also run on production databases.
@@ -16,6 +17,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { type Gender, type Prisma, PrismaClient, type Weekday } from '../src/generated/prisma/client.js';
 import { toDateOnly, toTimeOfDay } from '../src/common/dates.js';
 import { addSampleCalendar } from './sample-calendar.js';
+import { addSampleExams } from './sample-exams.js';
 
 const SCHOOL_CODE = 'DEMO-GVPS';
 const PASSWORD = 'Demo@1234';
@@ -322,6 +324,16 @@ async function main() {
   await prisma.student.createMany({ data: students });
   await prisma.guardian.createMany({ data: guardians });
   const calendar = await addSampleCalendar(prisma, schoolId, { id: yearId, startDate: '2026-04-01', endDate: '2027-03-31' }, null);
+  const exams = await addSampleExams(prisma, {
+    schoolId,
+    yearId,
+    adminId: staffId('Rajesh Gupta'),
+    sections: sections.map((sec) => ({ id: sec.id, gradeId: grades.find((g) => g.name === sec.grade)!.id, classTeacherId: staffId(sec.classTeacher) })),
+    classSubjects,
+    students: students.map((st) => ({ id: st.id!, classId: st.classId! })),
+    subjectName: (id) => subjects.find((x) => x.id === id)!.name,
+    rand,
+  });
 
   console.log(`\nSeeded ${school.name} (${SCHOOL_CODE}) in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   console.table({
@@ -335,6 +347,7 @@ async function main() {
     Students: students.length,
     Guardians: guardians.length,
     Calendar: `${calendar.entries} holidays and events, ${calendar.rules} weekly-off rule(s)`,
+    Exams: `${exams.exams} (published half-yearly + open unit test), ${exams.sheets} mark sheets, ${exams.marks} marks`,
   });
   console.log(`\nLog in at /login with school code ${SCHOOL_CODE} and password ${PASSWORD}:`);
   console.table(

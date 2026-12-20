@@ -18,7 +18,7 @@ async function bootstrap() {
     .map((o: string) => o.trim());
 
   app.use(helmet());
-  app.enableCors({ origin: origins, credentials: true });
+  app.enableCors({ origin: origins, credentials: true, exposedHeaders: ['Content-Disposition'] });
   app.setGlobalPrefix(prefix);
   app.useGlobalPipes(
     new ValidationPipe({
