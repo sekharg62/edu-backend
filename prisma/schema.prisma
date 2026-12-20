@@ -106,6 +106,8 @@ model School {
   students           Student[]
   attendance         Attendance[]
   attendanceSessions AttendanceSession[]
+  weeklyOffRules     WeeklyOffRule[]
+  calendarEvents     CalendarEvent[]
   materials          Material[]
   exams              Exam[]
   marks              Mark[]
@@ -145,6 +147,7 @@ model User {
   timetableSlots        TimetableEntry[]    @relation("TimetableTeacher")
   attendanceMarked      AttendanceSession[] @relation("AttendanceMarkedBy")
   attendanceUpdated     AttendanceSession[] @relation("AttendanceUpdatedBy")
+  calendarEvents        CalendarEvent[]     @relation("CalendarEventCreatedBy")
   materialsCreated      Material[]          @relation("MaterialCreatedBy")
   receiptsCollected     FeeReceipt[]        @relation("ReceiptCollectedBy")
   receiptsCancelled     FeeReceipt[]        @relation("ReceiptCancelledBy")
@@ -180,6 +183,8 @@ model AcademicYear {
   feeReceipts        FeeReceipt[]
   feeReceiptCounters FeeReceiptCounter[]
   timetableEntries   TimetableEntry[]
+  weeklyOffRules     WeeklyOffRule[]
+  calendarEvents     CalendarEvent[]
 
   @@unique([schoolId, name])
   @@unique([schoolId, id])
@@ -679,4 +684,57 @@ model FeeReceiptCounter {
   academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Cascade)
 
   @@map("fee_receipt_counters")
+}
+
+// ───────────── School calendar ─────────────
+
+/// How a calendar entry affects the day.
+enum CalendarEventType {
+  HOLIDAY /// school closed: no classes, no attendance
+  EVENT_DAY /// school open for a celebration (Independence Day): no regular periods, attendance allowed
+  WORKING_DAY /// turns a weekly off into a working day that follows another weekday's timetable
+  INFO /// classes as usual; only shown on the calendar (PTM, exams)
+}
+
+/// Weekly offs of a year, from `effectiveFrom` until the next rule.
+model WeeklyOffRule {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  academicYearId String    @map("academic_year_id") @db.Uuid
+  effectiveFrom  DateTime  @map("effective_from") @db.Date
+  days           Weekday[] /// whole days off, e.g. [SUN]
+  saturdayWeeks  Int[]     @map("saturday_weeks") /// Saturdays off by week of the month, e.g. [2, 4]
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Cascade)
+
+  @@unique([academicYearId, effectiveFrom])
+  @@index([schoolId, academicYearId])
+  @@map("weekly_off_rules")
+}
+
+/// A holiday, event day, extra working day or note; one day or a range.
+model CalendarEvent {
+  id             String            @id @default(uuid()) @db.Uuid
+  schoolId       String            @map("school_id") @db.Uuid
+  academicYearId String            @map("academic_year_id") @db.Uuid
+  title          String
+  type           CalendarEventType
+  startDate      DateTime          @map("start_date") @db.Date
+  endDate        DateTime          @map("end_date") @db.Date
+  gradeIds       String[]          @default([]) @map("grade_ids") @db.Uuid /// empty = whole school
+  followsDay     Weekday?          @map("follows_day") /// WORKING_DAY only: whose timetable to use
+  description    String?
+  createdById    String?           @map("created_by_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear @relation(fields: [schoolId, academicYearId], references: [schoolId, id], onDelete: Cascade)
+  createdBy    User?        @relation("CalendarEventCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, academicYearId, startDate])
+  @@map("calendar_events")
 }

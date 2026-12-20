@@ -65,6 +65,9 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/attendance/day?date=` | SCHOOL_ADMIN | Whole school on a day: per-section counts, absentees with guardian contact |
 | GET | `/attendance/classes/:id/month?month=` | admin or class teacher | Monthly register, one mark string per student |
 | GET | `/attendance/students/:id/month?month=` | signed in | A student's month + current-year totals |
+| GET | `/calendar?academicYearId=&from=&to=` | signed in | Holidays, event days and weekly offs of a range (default: current year) |
+| POST / PATCH / DELETE | `/calendar/events(/:id)` | SCHOOL_ADMIN | Add, change or delete a calendar entry (409 `ATTENDANCE_TAKEN` → resend with `confirm: true`) |
+| GET / PUT / DELETE | `/calendar/weekly-off-rules(/:id)` | GET signed in, others SCHOOL_ADMIN | Weekly offs from a date |
 | DELETE | `/timetable/slots/:id` | SCHOOL_ADMIN | Clear a slot |
 | GET / POST | `/fees/heads` | admin or FINANCE | Fee heads (school's own list) |
 | PATCH / DELETE | `/fees/heads/:id` | admin or FINANCE | Edit or turn off / delete (409 if already charged) |

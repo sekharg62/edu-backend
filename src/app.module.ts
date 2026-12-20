@@ -13,6 +13,7 @@ import { PeriodsModule } from './modules/periods/periods.module.js';
 import { StudentsModule } from './modules/students/students.module.js';
 import { SubjectsModule } from './modules/subjects/subjects.module.js';
 import { TimetableModule } from './modules/timetable/timetable.module.js';
+import { CalendarModule } from './modules/calendar/calendar.module.js';
 import { AttendanceModule } from './modules/attendance/attendance.module.js';
 import { FeesModule } from './modules/fees/fees.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
@@ -59,6 +60,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     PeriodsModule,
     TimetableModule,
     AttendanceModule,
+    CalendarModule,
     FeesModule,
   ],
   providers: [

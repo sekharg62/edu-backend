@@ -4,7 +4,7 @@
  *   npm run db:seed
  *
  * Creates "Green Valley Public School" (code DEMO-GVPS) with staff, classes, subjects,
- * bell timings, a clash-free timetable and ~400 students with guardians.
+ * bell timings, a clash-free timetable, ~400 students with guardians and a sample holiday calendar.
  * Safe to re-run: it deletes and rebuilds only the demo school. Other schools are never touched.
  *
  * This is a seed, not a migration, on purpose: migrations also run on production databases.
@@ -15,6 +15,7 @@ import { PasswordHasher } from '@nestjs/authentication';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { type Gender, type Prisma, PrismaClient, type Weekday } from '../src/generated/prisma/client.js';
 import { toDateOnly, toTimeOfDay } from '../src/common/dates.js';
+import { addSampleCalendar } from './sample-calendar.js';
 
 const SCHOOL_CODE = 'DEMO-GVPS';
 const PASSWORD = 'Demo@1234';
@@ -320,6 +321,7 @@ async function main() {
   }
   await prisma.student.createMany({ data: students });
   await prisma.guardian.createMany({ data: guardians });
+  const calendar = await addSampleCalendar(prisma, schoolId, { id: yearId, startDate: '2026-04-01', endDate: '2027-03-31' }, null);
 
   console.log(`\nSeeded ${school.name} (${SCHOOL_CODE}) in ${((Date.now() - started) / 1000).toFixed(1)}s`);
   console.table({
@@ -332,6 +334,7 @@ async function main() {
     'Timetable slots': entries.length + (unplaced ? ` (${unplaced} left free: teacher busy)` : ''),
     Students: students.length,
     Guardians: guardians.length,
+    Calendar: `${calendar.entries} holidays and events, ${calendar.rules} weekly-off rule(s)`,
   });
   console.log(`\nLog in at /login with school code ${SCHOOL_CODE} and password ${PASSWORD}:`);
   console.table(
