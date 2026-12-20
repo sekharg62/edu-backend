@@ -3,6 +3,7 @@ import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { ApiBearerAuth, ApiConflictResponse, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types.js';
+import { TeachingStaffPolicy } from '../auth/role.policies.js';
 import { SchoolAdminPolicy } from '../auth/school-admin.policy.js';
 import { ClassTimetableQueryDto, SetSlotDto, TimetableEntryDto } from './dto/timetable.dto.js';
 import { TimetableService } from './timetable.service.js';
@@ -14,7 +15,7 @@ export class TimetableController {
   constructor(private readonly timetable: TimetableService) {}
 
   @Get()
-  @Can.Anyone()
+  @Can(TeachingStaffPolicy, 'view')
   @ApiOperation({ summary: 'Weekly timetable of a section' })
   @ApiOkResponse({ type: [TimetableEntryDto] })
   forClass(@CurrentUser() u: AuthUser, @Query() q: ClassTimetableQueryDto) {
@@ -22,7 +23,7 @@ export class TimetableController {
   }
 
   @Get('school')
-  @Can.Anyone()
+  @Can(TeachingStaffPolicy, 'view')
   @ApiOperation({ summary: 'Every section’s timetable (current year), for the whole-school view' })
   @ApiOkResponse({ type: [TimetableEntryDto] })
   forSchool(@CurrentUser() u: AuthUser) {
@@ -30,7 +31,7 @@ export class TimetableController {
   }
 
   @Get('me')
-  @Can.Anyone()
+  @Can(TeachingStaffPolicy, 'view')
   @ApiOperation({ summary: 'My weekly timetable as a teacher (current year)' })
   @ApiOkResponse({ type: [TimetableEntryDto] })
   mine(@CurrentUser() u: AuthUser) {

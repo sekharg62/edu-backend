@@ -10,6 +10,7 @@ import { isUniqueViolation } from '../../common/prisma-errors.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
+import { assertAnotherAdmin, deleteStaff } from './delete-staff.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { ListUsersQueryDto, UserListDto } from './dto/list-users-query.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
@@ -60,7 +61,7 @@ export class UsersService {
     const [data, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -88,12 +89,7 @@ export class UsersService {
       if (target.id === actor.id) {
         throw new BadRequestException('You cannot remove your own school admin role');
       }
-      const otherAdmins = await this.prisma.user.count({
-        where: { schoolId: actor.schoolId, roles: { has: 'SCHOOL_ADMIN' }, id: { not: target.id } },
-      });
-      if (otherAdmins === 0) {
-        throw new BadRequestException('A school must keep at least one school admin');
-      }
+      await assertAnotherAdmin(this.prisma, actor.schoolId, target.id);
     }
 
     return this.prisma.user.update({
@@ -105,5 +101,10 @@ export class UsersService {
         ...(dto.password && { passwordHash: await this.passwordHasher.hash(dto.password) }),
       },
     });
+  }
+
+  /** Deletes a staff account; see `deleteStaff` for what is kept. */
+  async remove(actor: AuthUser, id: string): Promise<void> {
+    await deleteStaff(this.prisma, actor, await this.findOne(actor.schoolId, id));
   }
 }

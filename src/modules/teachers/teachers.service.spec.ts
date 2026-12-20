@@ -111,4 +111,10 @@ describe('TeachersService', () => {
     await service.update(admin, teacher.id, { designation: 'PGT Maths' });
     expect(user.update.mock.calls[0][0].data.roles).toBeUndefined();
   });
+
+  it('toggling admin keeps other roles such as FINANCE', async () => {
+    const { service, user } = setup({ ...teacher, roles: ['TEACHER', 'FINANCE'] });
+    await service.update(admin, teacher.id, { isAdmin: true });
+    expect(user.update.mock.calls[0][0].data.roles).toEqual(['TEACHER', 'SCHOOL_ADMIN', 'FINANCE']);
+  });
 });

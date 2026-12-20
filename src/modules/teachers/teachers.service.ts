@@ -11,6 +11,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { Role } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
+import { assertAnotherAdmin, deleteStaff } from '../users/delete-staff.js';
 import type { CreateTeacherDto } from './dto/create-teacher.dto.js';
 import type { ListTeachersQueryDto } from './dto/list-teachers-query.dto.js';
 import type { TeacherDto, TeacherListDto } from './dto/teacher.dto.js';
@@ -99,9 +100,11 @@ export class TeachersService {
         if (target.id === actor.id) {
           throw new BadRequestException('You cannot remove your own school admin access');
         }
-        await this.assertAnotherAdmin(actor.schoolId, target.id);
+        await assertAnotherAdmin(this.prisma, actor.schoolId, target.id);
       }
-      roles = dto.isAdmin ? [Role.TEACHER, Role.SCHOOL_ADMIN] : [Role.TEACHER];
+      // Only the admin role changes here; other roles (e.g. FINANCE) are kept
+      const others = target.roles.filter((r) => r !== Role.SCHOOL_ADMIN && r !== Role.TEACHER);
+      roles = [Role.TEACHER, ...(dto.isAdmin ? [Role.SCHOOL_ADMIN] : []), ...others];
     }
 
     try {
@@ -130,30 +133,7 @@ export class TeachersService {
    * the timetable; attendance marks, notes and fee receipts they recorded stay (link set to null).
    */
   async remove(actor: AuthUser, id: string): Promise<void> {
-    const target = await this.findOne(actor.schoolId, id);
-    if (target.id === actor.id) {
-      throw new BadRequestException('You cannot delete your own account');
-    }
-    if (target.roles.includes(Role.SCHOOL_ADMIN)) {
-      await this.assertAnotherAdmin(actor.schoolId, target.id);
-    }
-    const schoolId = actor.schoolId;
-    // Assignments point at the teacher with a school-scoped key, so clear them first, in one transaction.
-    await this.prisma.$transaction([
-      this.prisma.class.updateMany({ where: { schoolId, classTeacherId: target.id }, data: { classTeacherId: null } }),
-      this.prisma.classSubject.updateMany({ where: { schoolId, teacherId: target.id }, data: { teacherId: null } }),
-      this.prisma.timetableEntry.updateMany({ where: { schoolId, teacherId: target.id }, data: { teacherId: null } }),
-      this.prisma.user.delete({ where: { id: target.id } }),
-    ]);
-  }
-
-  private async assertAnotherAdmin(schoolId: string, exceptId: string) {
-    const otherAdmins = await this.prisma.user.count({
-      where: { schoolId, roles: { has: Role.SCHOOL_ADMIN }, id: { not: exceptId } },
-    });
-    if (otherAdmins === 0) {
-      throw new BadRequestException('A school must keep at least one school admin');
-    }
+    await deleteStaff(this.prisma, actor, await this.findOne(actor.schoolId, id));
   }
 
   /** Turns a unique violation into a 409 that says which field clashed. Anything else is rethrown. */

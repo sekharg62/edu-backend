@@ -11,6 +11,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types.js';
+import { TeachingStaffPolicy } from '../auth/role.policies.js';
 import { SchoolAdminPolicy } from '../auth/school-admin.policy.js';
 import { CreateStudentDto, ListStudentsQueryDto, StudentDto, StudentListDto, UpdateStudentDto } from './dto/student.dto.js';
 import { StudentsService } from './students.service.js';
@@ -22,7 +23,7 @@ export class StudentsController {
   constructor(private readonly students: StudentsService) {}
 
   @Get()
-  @Can.Anyone()
+  @Can(TeachingStaffPolicy, 'view')
   @ApiOperation({ summary: 'List students (default: current year), with guardians' })
   @ApiOkResponse({ type: StudentListDto })
   findAll(@CurrentUser() u: AuthUser, @Query() q: ListStudentsQueryDto) {
@@ -30,7 +31,7 @@ export class StudentsController {
   }
 
   @Get(':id')
-  @Can.Anyone()
+  @Can(TeachingStaffPolicy, 'view')
   @ApiOperation({ summary: 'One student with guardians' })
   @ApiOkResponse({ type: StudentDto })
   findOne(@CurrentUser() u: AuthUser, @Param('id', new ParseUUIDPipe()) id: string) {

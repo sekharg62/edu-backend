@@ -24,7 +24,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types.js';
-import { SchoolAdminPolicy } from '../auth/school-admin.policy.js';
+import { FinancePolicy } from '../auth/role.policies.js';
 import {
   CancelReceiptDto,
   CollectionsDto,
@@ -59,7 +59,7 @@ const uuid = new ParseUUIDPipe();
 /** Fees: school admins only for now (an accountant role can be added later). */
 @ApiTags('fees')
 @ApiBearerAuth()
-@Can(SchoolAdminPolicy, 'manage')
+@Can(FinancePolicy, 'manage')
 @Controller('fees')
 export class FeesController {
   constructor(

@@ -71,3 +71,32 @@ describe('UsersService', () => {
     expect(data).not.toHaveProperty('password');
   });
 });
+
+describe('UsersService.remove', () => {
+  function setupRemove(target: unknown, otherAdmins = 1) {
+    const ops = { class: { updateMany: vi.fn() }, classSubject: { updateMany: vi.fn() }, timetableEntry: { updateMany: vi.fn() } };
+    const user = { findFirst: vi.fn().mockResolvedValue(target), count: vi.fn().mockResolvedValue(otherAdmins), delete: vi.fn() };
+    const $transaction = vi.fn().mockResolvedValue([]);
+    const prisma = { user, $transaction, ...ops } as unknown as PrismaService;
+    return { service: new UsersService(prisma, new PasswordHasher({ logN: 10 })), user, $transaction, ops };
+  }
+
+  it('deletes a finance user and clears teaching links in one transaction', async () => {
+    const { service, $transaction, ops, user } = setupRemove({ id: 'f-1', schoolId: 's1', roles: ['FINANCE'] });
+    await service.remove(admin, 'f-1');
+    expect($transaction).toHaveBeenCalledTimes(1);
+    expect(ops.class.updateMany).toHaveBeenCalledWith({ where: { schoolId: 's1', classTeacherId: 'f-1' }, data: { classTeacherId: null } });
+    expect(user.delete).toHaveBeenCalledWith({ where: { id: 'f-1' } });
+  });
+
+  it('refuses to delete yourself', async () => {
+    const { service, $transaction } = setupRemove({ id: admin.id, schoolId: 's1', roles: ['SCHOOL_ADMIN'] });
+    await expect(service.remove(admin, admin.id)).rejects.toBeInstanceOf(BadRequestException);
+    expect($transaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete the last school admin', async () => {
+    const { service } = setupRemove({ id: 'a-2', schoolId: 's1', roles: ['SCHOOL_ADMIN'] }, 0);
+    await expect(service.remove(admin, 'a-2')).rejects.toThrow('at least one school admin');
+  });
+});

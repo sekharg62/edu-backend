@@ -26,10 +26,11 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/auth/me` | signed in | Current user |
 | GET | `/schools/me` | signed in | Current user's school |
 | PATCH | `/schools/me` | SCHOOL_ADMIN | Update school details |
-| POST | `/users` | SCHOOL_ADMIN | Add a teacher/admin to your school |
+| POST | `/users` | SCHOOL_ADMIN | Add a staff login with roles (SCHOOL_ADMIN, TEACHER, FINANCE) |
 | GET | `/users` | SCHOOL_ADMIN | List (paging, `search`, `role`) |
 | GET | `/users/:id` | SCHOOL_ADMIN | One user in your school |
 | PATCH | `/users/:id` | SCHOOL_ADMIN | Update name, email, roles, password |
+| DELETE | `/users/:id` | SCHOOL_ADMIN | Delete a login (not yourself, not the last admin) |
 | POST | `/teachers` | SCHOOL_ADMIN | Add a teacher (stored in `users` with the TEACHER role; `isAdmin` also grants SCHOOL_ADMIN) |
 | GET | `/teachers` | SCHOOL_ADMIN | List teachers (paging, `search` on name / mobile / employee code) |
 | GET | `/teachers/:id` | SCHOOL_ADMIN | One teacher in your school |
@@ -65,19 +66,19 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/attendance/classes/:id/month?month=` | admin or class teacher | Monthly register, one mark string per student |
 | GET | `/attendance/students/:id/month?month=` | signed in | A student's month + current-year totals |
 | DELETE | `/timetable/slots/:id` | SCHOOL_ADMIN | Clear a slot |
-| GET / POST | `/fees/heads` | SCHOOL_ADMIN | Fee heads (school's own list) |
-| PATCH / DELETE | `/fees/heads/:id` | SCHOOL_ADMIN | Edit or turn off / delete (409 if already charged) |
-| GET / PUT | `/fees/structure?academicYearId=` | SCHOOL_ADMIN | Class × fee head amounts (whole grid) |
-| GET | `/fees/students/search?q=` | SCHOOL_ADMIN | Find a student to collect from |
-| GET | `/fees/students/:id/account` · `/summary` | SCHOOL_ADMIN | Open dues + receipts · due/overdue/paid figures |
-| GET / PUT | `/fees/students/:id/settings` | SCHOOL_ADMIN | Optional heads and own amounts |
-| POST | `/fees/dues/generate` | SCHOOL_ADMIN | Create a month's dues (`preview: true` to count only); safe to repeat |
-| PATCH / DELETE | `/fees/dues/:id` | SCHOOL_ADMIN | Concession / waive / restore (with reason) · delete a mistaken due |
-| GET | `/fees/outstanding` | SCHOOL_ADMIN | Who owes what, with totals |
-| POST | `/fees/receipts` | SCHOOL_ADMIN | Collect a payment (idempotency key); numbered `2026-27/00001` |
-| GET | `/fees/receipts/:id` | SCHOOL_ADMIN | Receipt for printing |
-| POST | `/fees/receipts/:id/cancel` | SCHOOL_ADMIN | Cancel with a reason (never deleted) |
-| GET | `/fees/collections?from=&to=` | SCHOOL_ADMIN | Money received by mode and day |
+| GET / POST | `/fees/heads` | admin or FINANCE | Fee heads (school's own list) |
+| PATCH / DELETE | `/fees/heads/:id` | admin or FINANCE | Edit or turn off / delete (409 if already charged) |
+| GET / PUT | `/fees/structure?academicYearId=` | admin or FINANCE | Class × fee head amounts (whole grid) |
+| GET | `/fees/students/search?q=` | admin or FINANCE | Find a student to collect from |
+| GET | `/fees/students/:id/account` · `/summary` | admin or FINANCE | Open dues + receipts · due/overdue/paid figures |
+| GET / PUT | `/fees/students/:id/settings` | admin or FINANCE | Optional heads and own amounts |
+| POST | `/fees/dues/generate` | admin or FINANCE | Create a month's dues (`preview: true` to count only); safe to repeat |
+| PATCH / DELETE | `/fees/dues/:id` | admin or FINANCE | Concession / waive / restore (with reason) · delete a mistaken due |
+| GET | `/fees/outstanding` | admin or FINANCE | Who owes what, with totals |
+| POST | `/fees/receipts` | admin or FINANCE | Collect a payment (idempotency key); numbered `2026-27/00001` |
+| GET | `/fees/receipts/:id` | admin or FINANCE | Receipt for printing |
+| POST | `/fees/receipts/:id/cancel` | admin or FINANCE | Cancel with a reason (never deleted) |
+| GET | `/fees/collections?from=&to=` | admin or FINANCE | Money received by mode and day |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.
 

@@ -25,6 +25,8 @@ datasource db {
 enum Role {
   SCHOOL_ADMIN
   TEACHER
+  /// Fees only: collect, receipts, dues, setup (an accountant, or a teacher who also handles fees)
+  FINANCE
 }
 
 enum Gender {
