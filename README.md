@@ -30,6 +30,11 @@ All routes are under `/api/v1`. Every route needs `Authorization: Bearer <token>
 | GET | `/users` | SCHOOL_ADMIN | List (paging, `search`, `role`) |
 | GET | `/users/:id` | SCHOOL_ADMIN | One user in your school |
 | PATCH | `/users/:id` | SCHOOL_ADMIN | Update name, email, roles, password |
+| POST | `/teachers` | SCHOOL_ADMIN | Add a teacher (stored in `users` with the TEACHER role; `isAdmin` also grants SCHOOL_ADMIN) |
+| GET | `/teachers` | SCHOOL_ADMIN | List teachers (paging, `search` on name / mobile / employee code) |
+| GET | `/teachers/:id` | SCHOOL_ADMIN | One teacher in your school |
+| PATCH | `/teachers/:id` | SCHOOL_ADMIN | Update details, mobile, password, admin access |
+| DELETE | `/teachers/:id` | SCHOOL_ADMIN | Delete a teacher (not yourself, not the last admin); 204 |
 
 Auth uses `@nestjs/authentication` (JWT bearer, scrypt password hashing) and `@nestjs/authorization` (`SchoolAdminPolicy`). Users are loaded from the database on every request, so role changes apply immediately. Set `JWT_SECRET` (32+ bytes) in `.env`.
 

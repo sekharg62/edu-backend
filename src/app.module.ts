@@ -9,6 +9,7 @@ import { type EnvironmentVariables, validateEnv } from './config/env.validation.
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SchoolsModule } from './modules/schools/schools.module.js';
+import { TeachersModule } from './modules/teachers/teachers.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -40,6 +41,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     AuthModule,
     SchoolsModule,
     UsersModule,
+    TeachersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
